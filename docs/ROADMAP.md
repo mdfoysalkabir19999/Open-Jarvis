@@ -9,7 +9,7 @@
 ## Phase 2 — Assistant basics
 - [x] AI chat replies via Gemini (Bangla, Roman Bangla, English)
 - [x] Voice input (speech to text, Bangla)
-- [ ] Spoken replies (text to speech)
+- [x] Spoken replies (text to speech, Bangla first)
 - [ ] Conversation history saved on device
 
 ## Phase 3 — Phone help

@@ -24,8 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +42,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mdfoysalkabir.openjarvis.assistant.GeminiClient
 import com.mdfoysalkabir.openjarvis.data.SettingsStore
+import com.mdfoysalkabir.openjarvis.voice.SpeechSpeaker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,6 +73,12 @@ fun ChatScreen() {
     var modelInput by remember { mutableStateOf(settings.model) }
     var settingsMessage by remember { mutableStateOf("") }
     var isSending by remember { mutableStateOf(false) }
+    var speakReplies by remember { mutableStateOf(settings.speakReplies) }
+    val speaker = remember { SpeechSpeaker(context) }
+
+    DisposableEffect(speaker) {
+        onDispose { speaker.shutdown() }
+    }
 
     val messages = remember {
         mutableStateListOf(
@@ -149,6 +158,22 @@ fun ChatScreen() {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Jarvis mukhe reply bolbe",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f).padding(top = 12.dp)
+                )
+                Switch(
+                    checked = speakReplies,
+                    onCheckedChange = {
+                        speakReplies = it
+                        settings.speakReplies = it
+                        if (!it) speaker.stop()
+                    }
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Button(
                 onClick = {
@@ -239,6 +264,9 @@ fun ChatScreen() {
                                 "API key, model naam ar internet check koro."
                         }
                         messages.add(ChatMessage(fromUser = false, text = reply))
+                        if (settings.speakReplies) {
+                            speaker.speak(reply)
+                        }
                         isSending = false
                     }
                 },

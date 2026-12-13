@@ -19,9 +19,14 @@ class SettingsStore(context: Context) {
         get() = prefs.getString(KEY_MODEL, DEFAULT_MODEL).orEmpty().ifEmpty { DEFAULT_MODEL }
         set(value) = prefs.edit().putString(KEY_MODEL, value.trim()).apply()
 
+    var speakReplies: Boolean
+        get() = prefs.getBoolean(KEY_SPEAK_REPLIES, true)
+        set(value) = prefs.edit().putBoolean(KEY_SPEAK_REPLIES, value).apply()
+
     companion object {
         const val DEFAULT_MODEL = "gemini-flash-latest"
         private const val KEY_API_KEY = "gemini_api_key"
         private const val KEY_MODEL = "gemini_model"
+        private const val KEY_SPEAK_REPLIES = "speak_replies"
     }
 }
