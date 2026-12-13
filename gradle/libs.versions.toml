@@ -5,6 +5,7 @@ coreKtx = "1.18.0"
 activityCompose = "1.10.1"
 composeBom = "2024.09.00"
 lifecycleRuntimeKtx = "2.8.7"
+kotlinxCoroutinesAndroid = "1.10.2"
 junit = "4.13.2"
 
 [libraries]
@@ -16,6 +17,7 @@ androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graph
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesAndroid" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

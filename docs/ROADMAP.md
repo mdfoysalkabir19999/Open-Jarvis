@@ -3,11 +3,11 @@
 ## Phase 1 — Foundation
 - [x] Repository setup, README, ignore rules
 - [x] Android project skeleton (Kotlin, Gradle, Jetpack Compose)
-- [x] Basic chat screen (placeholder replies)
-- [ ] Settings screen for API keys
+- [x] Basic chat screen
+- [x] Settings screen for API keys
 
 ## Phase 2 — Assistant basics
-- [ ] AI chat replies (Bangla, Roman Bangla, English)
+- [x] AI chat replies via Gemini (Bangla, Roman Bangla, English)
 - [ ] Voice input (speech to text)
 - [ ] Spoken replies (text to speech)
 - [ ] Conversation history saved on device
