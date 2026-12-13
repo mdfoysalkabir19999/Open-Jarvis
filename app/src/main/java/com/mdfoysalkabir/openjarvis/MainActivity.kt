@@ -1,8 +1,14 @@
 package com.mdfoysalkabir.openjarvis
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +80,43 @@ fun ChatScreen() {
         )
     }
     var input by remember { mutableStateOf("") }
+    var voiceMessage by remember { mutableStateOf("") }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                input = spoken
+                voiceMessage = "Voice shunechi. Thik thakle Send chap dao, na hole edit kore nao."
+            } else {
+                voiceMessage = "Voice bujhte parlam na. Abar try koro."
+            }
+        }
+    }
+
+    fun startVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Kotha bolo, Jarvis shunche...")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        }
+        try {
+            voiceLauncher.launch(intent)
+        } catch (e: ActivityNotFoundException) {
+            voiceMessage = "Ei phone e voice recognition service pawa gelo na. Google app / speech service enable kore dekho."
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -144,7 +187,19 @@ fun ChatScreen() {
             Spacer(modifier = Modifier.height(8.dp))
         }
 
+        if (voiceMessage.isNotEmpty()) {
+            Text(text = voiceMessage, style = MaterialTheme.typography.bodyMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
         Row(modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { startVoiceInput() },
+                enabled = !isSending,
+                modifier = Modifier.padding(end = 8.dp, top = 8.dp)
+            ) {
+                Text("Voice")
+            }
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
