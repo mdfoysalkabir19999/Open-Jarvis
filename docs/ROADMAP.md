@@ -13,7 +13,7 @@
 - [x] Conversation history saved on device
 
 ## Phase 3 — Phone help
-- [ ] Reminders and alarms
+- [x] Reminders (chat commands, notifications, survives reboot)
 - [ ] Notes and to-do lists
 - [ ] Call and message actions with user permission
 - [ ] Notification summaries

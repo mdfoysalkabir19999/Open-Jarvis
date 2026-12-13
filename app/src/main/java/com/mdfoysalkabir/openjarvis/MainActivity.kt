@@ -1,6 +1,8 @@
 package com.mdfoysalkabir.openjarvis
 
+import android.Manifest
 import android.app.Activity
+import android.os.Build
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
@@ -42,6 +44,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mdfoysalkabir.openjarvis.assistant.GeminiClient
 import com.mdfoysalkabir.openjarvis.data.ChatHistoryStore
+import com.mdfoysalkabir.openjarvis.data.Reminder
+import com.mdfoysalkabir.openjarvis.data.ReminderStore
+import com.mdfoysalkabir.openjarvis.reminders.ReminderScheduler
+import com.mdfoysalkabir.openjarvis.skills.ReminderParser
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.mdfoysalkabir.openjarvis.data.SettingsStore
 import com.mdfoysalkabir.openjarvis.voice.SpeechSpeaker
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +89,16 @@ fun ChatScreen() {
     DisposableEffect(speaker) {
         onDispose { speaker.shutdown() }
     }
+
+    val reminderStore = remember { ReminderStore(context) }
+    val reminders = remember {
+        mutableStateListOf<Reminder>().apply {
+            addAll(reminderStore.load().filter { it.triggerAtMillis > System.currentTimeMillis() })
+        }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
 
     val historyStore = remember { ChatHistoryStore(context) }
     val messages = remember {
@@ -222,6 +241,28 @@ fun ChatScreen() {
             ) {
                 Text("Clear conversation history")
             }
+            if (reminders.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(text = "Reminders", style = MaterialTheme.typography.titleMedium)
+                reminders.forEach { reminder ->
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(
+                            text = "${reminder.text} — " + SimpleDateFormat(
+                                "dd MMM, h:mm a", Locale.getDefault()
+                            ).format(Date(reminder.triggerAtMillis)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f).padding(top = 10.dp)
+                        )
+                        OutlinedButton(onClick = {
+                            ReminderScheduler.cancel(context, reminder.id)
+                            reminderStore.remove(reminder.id)
+                            reminders.remove(reminder)
+                        }) {
+                            Text("Cancel")
+                        }
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -268,6 +309,31 @@ fun ChatScreen() {
 
                     addMessage(ChatMessage(fromUser = true, text = text))
                     input = ""
+
+                    val parsedReminder = ReminderParser.parse(text)
+                    if (parsedReminder != null) {
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            notificationPermissionLauncher.launch(
+                                Manifest.permission.POST_NOTIFICATIONS
+                            )
+                        }
+                        val reminder = Reminder(
+                            id = System.currentTimeMillis().toInt(),
+                            text = parsedReminder.text,
+                            triggerAtMillis = parsedReminder.triggerAtMillis
+                        )
+                        reminderStore.add(reminder)
+                        reminders.add(reminder)
+                        ReminderScheduler.schedule(context, reminder)
+                        val whenText = SimpleDateFormat(
+                            "dd MMM, h:mm a", Locale.getDefault()
+                        ).format(Date(reminder.triggerAtMillis))
+                        val confirmation =
+                            "Thik ache! $whenText te mone koriye dibo: ${reminder.text}"
+                        addMessage(ChatMessage(fromUser = false, text = confirmation))
+                        if (settings.speakReplies) speaker.speak(confirmation)
+                        return@Button
+                    }
 
                     val apiKey = settings.apiKey
                     if (apiKey.isEmpty()) {
