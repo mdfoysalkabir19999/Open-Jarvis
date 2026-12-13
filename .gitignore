@@ -1,0 +1,17 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+
+# Secrets
+.env
+*.keystore
+debug.keystore.base64
+google-services.json
+
+# OS / editor
+.DS_Store
+*.swp
