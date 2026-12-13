@@ -2,8 +2,8 @@
 
 ## Phase 1 — Foundation
 - [x] Repository setup, README, ignore rules
-- [ ] Android project skeleton (Kotlin, Gradle)
-- [ ] Basic chat screen
+- [x] Android project skeleton (Kotlin, Gradle, Jetpack Compose)
+- [x] Basic chat screen (placeholder replies)
 - [ ] Settings screen for API keys
 
 ## Phase 2 — Assistant basics
