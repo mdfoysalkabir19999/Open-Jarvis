@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -44,9 +45,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mdfoysalkabir.openjarvis.assistant.GeminiClient
 import com.mdfoysalkabir.openjarvis.data.ChatHistoryStore
+import com.mdfoysalkabir.openjarvis.data.NoteItem
+import com.mdfoysalkabir.openjarvis.data.NotesStore
 import com.mdfoysalkabir.openjarvis.data.Reminder
 import com.mdfoysalkabir.openjarvis.data.ReminderStore
 import com.mdfoysalkabir.openjarvis.reminders.ReminderScheduler
+import com.mdfoysalkabir.openjarvis.skills.NotesCommand
+import com.mdfoysalkabir.openjarvis.skills.NotesParser
 import com.mdfoysalkabir.openjarvis.skills.ReminderParser
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -99,6 +104,16 @@ fun ChatScreen() {
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
+
+    val notesStore = remember { NotesStore(context) }
+    val noteItems = remember {
+        mutableStateListOf<NoteItem>().apply { addAll(notesStore.load()) }
+    }
+
+    fun refreshNotes() {
+        noteItems.clear()
+        noteItems.addAll(notesStore.load())
+    }
 
     val historyStore = remember { ChatHistoryStore(context) }
     val messages = remember {
@@ -241,6 +256,35 @@ fun ChatScreen() {
             ) {
                 Text("Clear conversation history")
             }
+            if (noteItems.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(text = "Notes & To-do", style = MaterialTheme.typography.titleMedium)
+                noteItems.forEach { item ->
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        if (item.isTodo) {
+                            Checkbox(
+                                checked = item.done,
+                                onCheckedChange = {
+                                    notesStore.setDone(item.id, it)
+                                    refreshNotes()
+                                }
+                            )
+                        }
+                        Text(
+                            text = (if (item.isTodo) "To-do: " else "Note: ") + item.text +
+                                if (item.done) " (done)" else "",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f).padding(top = 12.dp)
+                        )
+                        OutlinedButton(onClick = {
+                            notesStore.remove(item.id)
+                            refreshNotes()
+                        }) {
+                            Text("Delete")
+                        }
+                    }
+                }
+            }
             if (reminders.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(text = "Reminders", style = MaterialTheme.typography.titleMedium)
@@ -309,6 +353,51 @@ fun ChatScreen() {
 
                     addMessage(ChatMessage(fromUser = true, text = text))
                     input = ""
+
+                    val notesCommand = NotesParser.parse(text)
+                    if (notesCommand != null) {
+                        val reply = when (notesCommand) {
+                            is NotesCommand.AddNote -> {
+                                notesStore.add(notesCommand.text, isTodo = false)
+                                refreshNotes()
+                                "Note rekhe dilam: ${notesCommand.text}"
+                            }
+                            is NotesCommand.AddTodo -> {
+                                notesStore.add(notesCommand.text, isTodo = true)
+                                refreshNotes()
+                                "To-do te add korlam: ${notesCommand.text}"
+                            }
+                            is NotesCommand.ListItems -> {
+                                val items = notesStore.load()
+                                if (items.isEmpty()) {
+                                    "Ekhono kono note ba to-do nai. Bolte paro: note rakho ... / todo add koro ..."
+                                } else {
+                                    buildString {
+                                        appendLine("Tor notes ar to-do:")
+                                        items.forEachIndexed { index, item ->
+                                            val kind = if (item.isTodo) "To-do" else "Note"
+                                            val status = if (item.done) " [done]" else ""
+                                            appendLine("${index + 1}. [$kind] ${item.text}$status")
+                                        }
+                                    }.trim()
+                                }
+                            }
+                            is NotesCommand.CompleteTodo -> {
+                                val todos = notesStore.load().filter { it.isTodo }
+                                val target = todos.getOrNull(notesCommand.index - 1)
+                                if (target == null) {
+                                    "Oi number er to-do pelam na. Age 'todo list dekhao' bole dekhe nao."
+                                } else {
+                                    notesStore.setDone(target.id, true)
+                                    refreshNotes()
+                                    "Done mark korlam: ${target.text}. Bhalo kaj!"
+                                }
+                            }
+                        }
+                        addMessage(ChatMessage(fromUser = false, text = reply))
+                        if (settings.speakReplies) speaker.speak(reply)
+                        return@Button
+                    }
 
                     val parsedReminder = ReminderParser.parse(text)
                     if (parsedReminder != null) {

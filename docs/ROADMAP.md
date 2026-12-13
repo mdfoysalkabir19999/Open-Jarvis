@@ -14,7 +14,7 @@
 
 ## Phase 3 — Phone help
 - [x] Reminders (chat commands, notifications, survives reboot)
-- [ ] Notes and to-do lists
+- [x] Notes and to-do lists (chat commands)
 - [ ] Call and message actions with user permission
 - [ ] Notification summaries
 
