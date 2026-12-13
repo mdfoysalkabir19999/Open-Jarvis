@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mdfoysalkabir.openjarvis.assistant.GeminiClient
+import com.mdfoysalkabir.openjarvis.data.ChatHistoryStore
 import com.mdfoysalkabir.openjarvis.data.SettingsStore
 import com.mdfoysalkabir.openjarvis.voice.SpeechSpeaker
 import kotlinx.coroutines.Dispatchers
@@ -80,13 +81,24 @@ fun ChatScreen() {
         onDispose { speaker.shutdown() }
     }
 
+    val historyStore = remember { ChatHistoryStore(context) }
     val messages = remember {
-        mutableStateListOf(
-            ChatMessage(
-                fromUser = false,
-                text = "Assalamu alaikum! Ami Open-Jarvis. Settings e Gemini API key boshaile ami real AI reply dite parbo."
+        val saved = historyStore.load()
+        if (saved.isNotEmpty()) {
+            mutableStateListOf<ChatMessage>().apply { addAll(saved) }
+        } else {
+            mutableStateListOf(
+                ChatMessage(
+                    fromUser = false,
+                    text = "Assalamu alaikum! Ami Open-Jarvis. Settings e Gemini API key boshaile ami real AI reply dite parbo."
+                )
             )
-        )
+        }
+    }
+
+    fun addMessage(message: ChatMessage) {
+        messages.add(message)
+        historyStore.save(messages)
     }
     var input by remember { mutableStateOf("") }
     var voiceMessage by remember { mutableStateOf("") }
@@ -193,6 +205,23 @@ fun ChatScreen() {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(text = settingsMessage, style = MaterialTheme.typography.bodyMedium)
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    historyStore.clear()
+                    messages.clear()
+                    addMessage(
+                        ChatMessage(
+                            fromUser = false,
+                            text = "History muche dilam. Notun kore shuru kori!"
+                        )
+                    )
+                    settingsMessage = "Conversation history muche fela hoyeche."
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Clear conversation history")
+            }
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -237,12 +266,12 @@ fun ChatScreen() {
                     val text = input.trim()
                     if (text.isEmpty() || isSending) return@Button
 
-                    messages.add(ChatMessage(fromUser = true, text = text))
+                    addMessage(ChatMessage(fromUser = true, text = text))
                     input = ""
 
                     val apiKey = settings.apiKey
                     if (apiKey.isEmpty()) {
-                        messages.add(
+                        addMessage(
                             ChatMessage(
                                 fromUser = false,
                                 text = "Age Settings e Gemini API key boshao, tahole ami AI reply dite parbo."
@@ -263,7 +292,7 @@ fun ChatScreen() {
                             "AI reply ante parlam na: ${e.message ?: "unknown error"}. " +
                                 "API key, model naam ar internet check koro."
                         }
-                        messages.add(ChatMessage(fromUser = false, text = reply))
+                        addMessage(ChatMessage(fromUser = false, text = reply))
                         if (settings.speakReplies) {
                             speaker.speak(reply)
                         }

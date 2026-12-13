@@ -10,7 +10,7 @@
 - [x] AI chat replies via Gemini (Bangla, Roman Bangla, English)
 - [x] Voice input (speech to text, Bangla)
 - [x] Spoken replies (text to speech, Bangla first)
-- [ ] Conversation history saved on device
+- [x] Conversation history saved on device
 
 ## Phase 3 — Phone help
 - [ ] Reminders and alarms
