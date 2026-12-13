@@ -19,7 +19,7 @@
 - [ ] Notification summaries
 
 ## Phase 4 — Extras
-- [ ] Trade journal
+- [x] Trade journal (log, close with R result, stats)
 - [ ] Daily market brief
 - [ ] Firebase sync across devices
 - [ ] Home screen widget

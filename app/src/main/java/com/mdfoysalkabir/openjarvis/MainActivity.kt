@@ -48,6 +48,8 @@ import com.mdfoysalkabir.openjarvis.assistant.GeminiClient
 import com.mdfoysalkabir.openjarvis.data.ChatHistoryStore
 import com.mdfoysalkabir.openjarvis.data.NoteItem
 import com.mdfoysalkabir.openjarvis.data.NotesStore
+import com.mdfoysalkabir.openjarvis.data.Trade
+import com.mdfoysalkabir.openjarvis.data.TradeStore
 import com.mdfoysalkabir.openjarvis.data.Reminder
 import com.mdfoysalkabir.openjarvis.data.ReminderStore
 import com.mdfoysalkabir.openjarvis.reminders.ReminderScheduler
@@ -56,6 +58,8 @@ import com.mdfoysalkabir.openjarvis.skills.PhoneAction
 import com.mdfoysalkabir.openjarvis.skills.PhoneActionParser
 import com.mdfoysalkabir.openjarvis.skills.NotesParser
 import com.mdfoysalkabir.openjarvis.skills.ReminderParser
+import com.mdfoysalkabir.openjarvis.skills.TradeCommand
+import com.mdfoysalkabir.openjarvis.skills.TradeParser
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -116,6 +120,16 @@ fun ChatScreen() {
     fun refreshNotes() {
         noteItems.clear()
         noteItems.addAll(notesStore.load())
+    }
+
+    val tradeStore = remember { TradeStore(context) }
+    val trades = remember {
+        mutableStateListOf<Trade>().apply { addAll(tradeStore.load()) }
+    }
+
+    fun refreshTrades() {
+        trades.clear()
+        trades.addAll(tradeStore.load())
     }
 
     val historyStore = remember { ChatHistoryStore(context) }
@@ -259,6 +273,28 @@ fun ChatScreen() {
             ) {
                 Text("Clear conversation history")
             }
+            if (trades.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(text = "Trade Journal", style = MaterialTheme.typography.titleMedium)
+                trades.forEachIndexed { index, trade ->
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text(
+                            text = "${index + 1}. ${trade.pair} ${trade.direction} " +
+                                "entry ${trade.entry} SL ${trade.stopLoss} TP ${trade.takeProfit}" +
+                                (trade.exit?.let { " exit $it" } ?: " (open)") +
+                                (trade.resultR?.let { " = ${"%.2f".format(it)}R" } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f).padding(top = 10.dp)
+                        )
+                        OutlinedButton(onClick = {
+                            tradeStore.remove(trade.id)
+                            refreshTrades()
+                        }) {
+                            Text("Delete")
+                        }
+                    }
+                }
+            }
             if (noteItems.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(text = "Notes & To-do", style = MaterialTheme.typography.titleMedium)
@@ -356,6 +392,76 @@ fun ChatScreen() {
 
                     addMessage(ChatMessage(fromUser = true, text = text))
                     input = ""
+
+                    val tradeCommand = TradeParser.parse(text)
+                    if (tradeCommand != null) {
+                        val reply = when (tradeCommand) {
+                            is TradeCommand.LogTrade -> {
+                                val trade = tradeStore.add(tradeCommand.trade)
+                                refreshTrades()
+                                "Trade log korlam: ${trade.pair} ${trade.direction}, " +
+                                    "entry ${trade.entry}, SL ${trade.stopLoss}, " +
+                                    "TP ${trade.takeProfit}, lot ${trade.lot}. " +
+                                    "Plan onujayi chol, SL sorabi na."
+                            }
+                            is TradeCommand.CloseTrade -> {
+                                val all = tradeStore.load()
+                                val target = all.getOrNull(tradeCommand.index - 1)
+                                if (target == null) {
+                                    "Oi number er trade pelam na. 'journal dekhao' bole dekhe nao."
+                                } else if (target.exit != null) {
+                                    "Trade ${tradeCommand.index} agei close kora ache."
+                                } else {
+                                    val closed = tradeStore.close(target.id, tradeCommand.exit)
+                                    refreshTrades()
+                                    val rText = closed?.resultR?.let {
+                                        "${"%.2f".format(it)}R"
+                                    } ?: "?"
+                                    val plText = closed?.profitLoss?.let {
+                                        " P/L $${"%.2f".format(it)}."
+                                    } ?: ""
+                                    "Trade close korlam: ${target.pair} ${target.direction} " +
+                                        "exit ${tradeCommand.exit}, result $rText.$plText " +
+                                        "Lesson ta note rakho."
+                                }
+                            }
+                            is TradeCommand.ShowJournal -> {
+                                val all = tradeStore.load()
+                                if (all.isEmpty()) {
+                                    "Journal khali. Bolte paro: trade log koro BTCUSD long " +
+                                        "entry 48415 sl 47300 tp 48800 lot 0.01 risk 100"
+                                } else {
+                                    val closed = all.filter { it.resultR != null }
+                                    val wins = closed.count { (it.resultR ?: 0.0) > 0 }
+                                    val totalR = closed.sumOf { it.resultR ?: 0.0 }
+                                    buildString {
+                                        appendLine("Trade Journal:")
+                                        all.forEachIndexed { index, trade ->
+                                            appendLine(
+                                                "${index + 1}. ${trade.pair} ${trade.direction} " +
+                                                    "entry ${trade.entry} SL ${trade.stopLoss} " +
+                                                    "TP ${trade.takeProfit} lot ${trade.lot}" +
+                                                    (trade.exit?.let { " exit $it" } ?: " (open)") +
+                                                    (trade.resultR?.let {
+                                                        " = ${"%.2f".format(it)}R"
+                                                    } ?: "")
+                                            )
+                                        }
+                                        if (closed.isNotEmpty()) {
+                                            val winRate = wins * 100 / closed.size
+                                            append(
+                                                "Closed ${closed.size}, win $wins " +
+                                                    "($winRate%), total ${"%.2f".format(totalR)}R"
+                                            )
+                                        }
+                                    }.trim()
+                                }
+                            }
+                        }
+                        addMessage(ChatMessage(fromUser = false, text = reply))
+                        if (settings.speakReplies) speaker.speak(reply)
+                        return@Button
+                    }
 
                     val phoneAction = PhoneActionParser.parse(text)
                     if (phoneAction != null) {
