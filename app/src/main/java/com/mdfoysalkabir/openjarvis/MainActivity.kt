@@ -2,6 +2,7 @@ package com.mdfoysalkabir.openjarvis
 
 import android.Manifest
 import android.app.Activity
+import android.net.Uri
 import android.os.Build
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -51,6 +52,8 @@ import com.mdfoysalkabir.openjarvis.data.Reminder
 import com.mdfoysalkabir.openjarvis.data.ReminderStore
 import com.mdfoysalkabir.openjarvis.reminders.ReminderScheduler
 import com.mdfoysalkabir.openjarvis.skills.NotesCommand
+import com.mdfoysalkabir.openjarvis.skills.PhoneAction
+import com.mdfoysalkabir.openjarvis.skills.PhoneActionParser
 import com.mdfoysalkabir.openjarvis.skills.NotesParser
 import com.mdfoysalkabir.openjarvis.skills.ReminderParser
 import java.text.SimpleDateFormat
@@ -353,6 +356,39 @@ fun ChatScreen() {
 
                     addMessage(ChatMessage(fromUser = true, text = text))
                     input = ""
+
+                    val phoneAction = PhoneActionParser.parse(text)
+                    if (phoneAction != null) {
+                        val reply = try {
+                            when (phoneAction) {
+                                is PhoneAction.Call -> {
+                                    val intent = Intent(
+                                        Intent.ACTION_DIAL,
+                                        Uri.parse("tel:${phoneAction.number}")
+                                    )
+                                    context.startActivity(intent)
+                                    "Dialer khule dilam ${phoneAction.number} number e. " +
+                                        "Call button chap dilei call jabe."
+                                }
+                                is PhoneAction.Message -> {
+                                    val intent = Intent(
+                                        Intent.ACTION_SENDTO,
+                                        Uri.parse("smsto:${phoneAction.number}")
+                                    ).apply {
+                                        putExtra("sms_body", phoneAction.text)
+                                    }
+                                    context.startActivity(intent)
+                                    "Message app khule dilam ${phoneAction.number} number er jonno, " +
+                                        "lekha bosano ache. Send chap dilei jabe."
+                                }
+                            }
+                        } catch (e: ActivityNotFoundException) {
+                            "Ei phone e dialer/message app khujte parlam na."
+                        }
+                        addMessage(ChatMessage(fromUser = false, text = reply))
+                        if (settings.speakReplies) speaker.speak(reply)
+                        return@Button
+                    }
 
                     val notesCommand = NotesParser.parse(text)
                     if (notesCommand != null) {
